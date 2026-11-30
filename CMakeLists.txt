@@ -23,6 +23,9 @@ add_library(maincrypto
     src/protocol/participant.cc
     src/protocol/reconstructor.cc
     src/protocol/keyholder.cc
+    src/protocol/landmark/participant.cc
+    src/protocol/landmark/reconstructor.cc
+    src/protocol/landmark/keyholder.cc    
 )
 
 target_include_directories(maincrypto

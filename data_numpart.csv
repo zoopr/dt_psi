@@ -1,0 +1,98 @@
+Precomputing params average:0.00390152
+Row encryption average:0.00136574
+Row decryption average:4.91637e-05
+Matrix reconstruction average:3.9783e-05
+Precomputing params average:0.000353192
+Row encryption average:0.000343384
+Row decryption average:3.80113e-05
+Matrix reconstruction average:3.795e-05
+# Starting experiment N,L,Rmax,T:7,100,1,2
+Precomputing params average:0.000388575
+Row encryption average:0.000340725
+Row decryption average:4.50214e-05
+Matrix reconstruction average:0.000243558
+# Starting experiment N,L,Rmax,T:7,100,1,3
+Precomputing params average:0.000414608
+Row encryption average:0.000339717
+Row decryption average:4.18391e-05
+Matrix reconstruction average:0.00045265
+# Starting experiment N,L,Rmax,T:7,100,1,4
+Precomputing params average:0.000444217
+Row encryption average:0.000401316
+Row decryption average:3.82774e-05
+Matrix reconstruction average:0.00043725
+# Starting experiment N,L,Rmax,T:15,100,1,2
+Precomputing params average:0.000415342
+Row encryption average:0.000322484
+Row decryption average:4.16473e-05
+Matrix reconstruction average:0.00111861
+# Starting experiment N,L,Rmax,T:15,100,1,3
+Precomputing params average:0.000495183
+Row encryption average:0.000359058
+Row decryption average:4.20505e-05
+Matrix reconstruction average:0.00574402
+# Starting experiment N,L,Rmax,T:15,100,1,4
+Precomputing params average:0.000575025
+Row encryption average:0.000367217
+Row decryption average:4.07367e-05
+Matrix reconstruction average:0.020142
+# Starting experiment N,L,Rmax,T:31,100,1,2
+Precomputing params average:0.000572551
+Row encryption average:0.000352367
+Row decryption average:4.38788e-05
+Matrix reconstruction average:0.0053603
+# Starting experiment N,L,Rmax,T:31,100,1,3
+Precomputing params average:0.000701433
+Row encryption average:0.000489684
+Row decryption average:4.58747e-05
+Matrix reconstruction average:0.0613956
+# Starting experiment N,L,Rmax,T:31,100,1,4
+Precomputing params average:0.000838933
+Row encryption average:0.000365567
+Row decryption average:4.74005e-05
+Matrix reconstruction average:0.467409
+# Starting experiment N,L,Rmax,T:63,100,1,2
+Precomputing params average:0.000978817
+Row encryption average:0.000352092
+Row decryption average:4.5362e-05
+Matrix reconstruction average:0.0228629
+# Starting experiment N,L,Rmax,T:63,100,1,3
+Precomputing params average:0.00117471
+Row encryption average:0.000349708
+Row decryption average:4.39011e-05
+Matrix reconstruction average:1.31636
+# Starting experiment N,L,Rmax,T:63,100,1,4
+Precomputing params average:0.00143633
+Row encryption average:0.000400767
+Row decryption average:4.57402e-05
+Matrix reconstruction average:8.45923
+# Starting experiment N,L,Rmax,T:127,100,1,2
+Precomputing params average:0.00120477
+Row encryption average:0.000340817
+Row decryption average:4.36211e-05
+Matrix reconstruction average:0.0973429
+# Starting experiment N,L,Rmax,T:127,100,1,3
+Precomputing params average:0.00191006
+Row encryption average:0.000351634
+Row decryption average:4.82361e-05
+Matrix reconstruction average:4.89601
+# Starting experiment N,L,Rmax,T:127,100,1,4
+Precomputing params average:0.00228901
+Row encryption average:0.000367858
+Row decryption average:4.5694e-05
+Matrix reconstruction average:163.859
+# Starting experiment N,L,Rmax,T:255,100,1,2
+Precomputing params average:0.00221421
+Row encryption average:0.000392058
+Row decryption average:4.58075e-05
+Matrix reconstruction average:0.388997
+# Starting experiment N,L,Rmax,T:255,100,1,3
+Precomputing params average:0.0039468
+Row encryption average:0.000462458
+Row decryption average:5.16892e-05
+Matrix reconstruction average:41.2614
+# Starting experiment N,L,Rmax,T:255,100,1,4
+Precomputing params average:0.00488134
+Row encryption average:0.000396642
+Row decryption average:4.70592e-05
+Matrix reconstruction average:2837.43

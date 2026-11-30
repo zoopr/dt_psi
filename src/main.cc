@@ -12,9 +12,9 @@
 
 
 #include <crypto/crypto_primitives.h>
-#include <protocol/keyholder.h>
-#include <protocol/participant.h>
-#include <protocol/reconstructor.h>
+#include <protocol/landmark/keyholder.h>
+#include <protocol/landmark/participant.h>
+#include <protocol/landmark/reconstructor.h>
 
 
 // // Toy example macros, leave when done
@@ -74,6 +74,7 @@ void base_experiment(uint8_t num_participants, uint64_t coords_size, uint8_t max
 
     Reconstructor r;
     r.init_data(&kh);
+
 
     /*
     PHASE 2: Exploration and reconstruction
