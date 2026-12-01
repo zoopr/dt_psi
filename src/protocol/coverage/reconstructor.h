@@ -7,7 +7,7 @@
 #include <chrono>
 
 #include "crypto/crypto_types.h"
-#include "protocol/keyholder.h"
+#include "protocol/coverage/keyholder.h"
 
 extern "C" {
     #include "sss.h"

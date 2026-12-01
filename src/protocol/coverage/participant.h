@@ -5,8 +5,8 @@
 #include <chrono>
 
 #include "crypto/crypto_types.h"
-#include "protocol/keyholder.h"
-#include "protocol/reconstructor.h"
+#include "protocol/coverage/keyholder.h"
+#include "protocol/coverage/reconstructor.h"
 
 class Participant{
 private:

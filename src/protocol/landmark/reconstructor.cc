@@ -5,6 +5,7 @@
 #include <numeric>
 #include <cstdlib>
 #include <string>
+#include <bit>
 
 #include "crypto/crypto_primitives.h"
 #include "reconstructor.h"
@@ -19,7 +20,7 @@ bool Reconstructor::decrypt_row(uint8_t *in, size_t in_len)
     std::chrono::high_resolution_clock::time_point start, end;
     // See paper protocol for precise implementation details.
     
-    std::array<uint8_t, 32> reported_tag; // Could be 32, but we are forcing compatibility with Sha512 if we want to use it.
+    std::array<uint8_t, 32> reported_tag; 
     std::array<uint8_t, 64> hmac_tag; // Could be 32, but we are forcing compatibility with Sha512 if we want to use it.
     size_t tag_len = 32; // Hardcoded because of our use of sha256. TODO: move to KH-defined params as in the paper!
     
@@ -37,8 +38,10 @@ bool Reconstructor::decrypt_row(uint8_t *in, size_t in_len)
     size_t csym_off = sizeof(eph_pub)+produced_nonce.size();
     std::vector<uint8_t> C_sym(csym_size);
 
-    std::vector<uint8_t> raw_ei(params.coord_range*sizeof(cpp_share));
-    std::vector<cpp_share> ei(params.coord_range);
+    size_t num_shares = std::bit_width(params.coord_range);
+
+    std::vector<uint8_t> raw_ei(num_shares*sizeof(cpp_share));
+    std::vector<cpp_share> ei(num_shares);
 
 
 
@@ -100,74 +103,107 @@ bool Reconstructor::decrypt_row(uint8_t *in, size_t in_len)
         return false;
     }
     // Just for convenience, copy into proper vector of shares, then add to matrix.
-    std::memcpy(ei.data()->data(),raw_ei.data(),params.coord_range*sizeof(cpp_share));
+    std::memcpy(ei.data()->data(),raw_ei.data(),raw_ei.size()*sizeof(raw_ei[0]));
     
     end = std::chrono::high_resolution_clock::now();
     row_dec_timings.push_back(std::chrono::duration_cast<std::chrono::duration<double>>(end-start));
 
     // std::cout << "Row decryption complete. Duration: " << std::chrono::duration_cast<std::chrono::duration<double>>(end-start).count() <<"s "<<std::endl;
 
-    current_share_table.push_back(ei);
-    // std::cout << "Decryption successful. Current Reconstructor rows: "<< current_share_table.size() << std::endl;
+    registered.push_back(ei);// Add to registered message vector. Message ID = len-1
+
+    // Immediately process decrypted observation
+    lastObs = {0,0};
+    if (sort_bin(registered.size()-1, 0, 0)){
+        std::cout << "Full match. Current observation state: " << lastObs.first <<","<< lastObs.second << std::endl;
+    } else {
+        std::cout << "Partial match. Current observation state: " << lastObs.first <<","<< lastObs.second << std::endl;
+    }
 
     return true;
 }
 
-void Reconstructor::reconstruct_round()
+
+bool Reconstructor::sort_bin(uint64_t msgid, uint64_t j, uint64_t prev_i)
 {
-    // TODO
-    // Process vector of decrypted rows.
-    // For each coordinate not in the confirmed PSI:
     uint8_t msgbuf[sss_MLEN] = {0,};
     uint8_t outbuf[sss_MLEN] = {0,};
     std::chrono::high_resolution_clock::time_point start,end;
+    const uint64_t grain = 2; // Assume uniform steps of 2 (quadtree). TODO more procedural submap types
 
-    std::vector<cpp_share> rowshares(current_share_table.size());
+    std::memset(msgbuf,0,sss_MLEN);
+    std::memset(outbuf,0,sss_MLEN);
 
-    for (uint64_t coord = 0; coord < params.coord_range; coord++) {
-        start = std::chrono::high_resolution_clock::now();
-        // Short circuit if we have previously PSI'd this coordinate.
-        if (current_psi.count(coord)) continue;
-        
-        for(int i = 0; i < current_share_table.size(); i++){
-            rowshares[i] = current_share_table[i][coord];
-        }
+    // Short circuits: Did we resolve the highest resolution possible? Then we're done either way.
+    if (j > std::bit_width(params.coord_range)) return true;
 
-        CombinationGen gen(0,current_share_table.size()-1,params.threshold);
-        while (std::optional<std::vector<uint64_t>> combination = gen.next()){
-            std::vector<cpp_share> subshare; // TODO
-            for(uint64_t i : combination.value()){
-                subshare.push_back(rowshares[i]);
+    // Start from current bin (j,i). This will usually be 0,0, but the code is recursive.
+
+    // Step 1: Get j-level share from vector registered with msgid. With uniform partitioning like quadtrees, this will be the j/grain element.
+    cpp_share to_sort = registered[msgid][j/grain];
+
+    // Step 2: If we have confirmed groups for the current level bins, test them in linear time.
+    for (uint64_t i_children = 0; i_children < 1<<grain; i_children++) {
+        uint64_t i = prev_i + i_children;
+        if (confirmed_sets[{j,i}].size() > 0){
+            // easiest way to make sure everything is in contiguous memory for the SSS processing.
+            std::vector<cpp_share> to_test(confirmed_sets[{j,i}].begin(), confirmed_sets[{j,i}].end()); 
+            to_test[0] = to_sort;
+            int msglen = std::snprintf((char*)msgbuf,sss_MLEN,"%d,%ld",(int)current_round,i);
+            CryptoPrimitives::sss_share_reconstruct(outbuf,sss_MLEN,to_test.data()->data(),to_test.size()*sizeof(to_test[0]),params.threshold);
+            // If decryption is successful and the shared secret matches the expected result:
+            if (CryptoPrimitives::secure_compare(msgbuf,outbuf,msglen)) {
+                lastObs = {j,i};
+                std::cout << "Row reconstruction success (linear time)" << std::endl;
+                return (sort_bin(msgid,j+grain, i));
             }
+        } // Else: no linear-time verification available. Check next child.
+    }
+
+    // Else: add to unsorted set of current depth-coordinate
+    unsorted_bins[{j,prev_i}].push_back(msgid);
+
+    // Step 3: Combinations of unsorted shares belonging to the same parent i.
+    if (unsorted_bins[{j,prev_i}].size() >= params.threshold) { // Short circuit: do we have enough samples to reconstruct?
+        
+        // We will always have the last element added (currently testing share), plus all combinatorial subgroups.
+        CombinationGen gen(0,unsorted_bins[{j,prev_i}].size()-2,params.threshold-1); // t-1 elements. t-th is fixed as the one being tested
+        while (std::optional<std::vector<uint64_t>> combination = gen.next()){
+            std::vector<cpp_share> subshare; 
+            for(uint64_t i : combination.value()){
+                subshare.push_back(registered[unsorted_bins[{j,prev_i}][i]][j/grain]);
+            }
+            subshare.push_back(to_sort);
             // Expected decryption result is C-string "coord,round"
             std::memset(msgbuf,0,sss_MLEN);
             std::memset(outbuf,0,sss_MLEN);
-            int msglen = std::snprintf((char*)msgbuf,sss_MLEN,"%d,%ld",(int)current_round,coord);
             CryptoPrimitives::sss_share_reconstruct(outbuf,sss_MLEN,subshare.data()->data(),subshare.size()*sizeof(subshare[0]),params.threshold);
             // If decryption is successful and the shared secret matches the expected result:
-            if (CryptoPrimitives::secure_compare(msgbuf,outbuf,msglen)) {
-                current_psi.insert(coord);
-                break; // Short circuit for this coordinate.
-            } else {
-                // std::cout << "Row reconstruction failed. \nReported value:" << (char*)outbuf <<" Actual Value:"<<(char*) msgbuf<< std::endl;
+            for (uint64_t child = 0; child < 1<<grain; child++){
+                uint64_t coord = prev_i << grain + child;    
+                int msglen = std::snprintf((char*)msgbuf,sss_MLEN,"%d,%ld",(int)current_round,coord);
+                if (CryptoPrimitives::secure_compare(msgbuf,outbuf,msglen)) {
+                    lastObs = {j,coord};
+                    // remove indices of this combination and place into confirmed
+                    confirmed_sets[{j,coord}] = std::set(subshare.begin(), subshare.end());
+                    // Start with the one being tested
+                    unsorted_bins[{j,prev_i}].pop_back();
+                    // Now the loop over combination
+                    for(uint64_t i : combination.value()){
+                        unsorted_bins[{j,prev_i}].erase(unsorted_bins[{j,prev_i}].begin()+i);
+                    }
+                    return sort_bin(msgid,j+grain,coord);
+                }
             }
-        }    
-        end = std::chrono::high_resolution_clock::now();
-        
-        if (std::getenv("DEBUG_REC"))
-        std::cout << "Coordinate "<<coord<<"/"<<params.coord_range<<" complete. Duration: " << std::chrono::duration_cast<std::chrono::duration<double>>(end-start).count() <<"s "<<std::endl;
-        
-        reconstruction_timings.push_back(std::chrono::duration_cast<std::chrono::duration<double>>(end-start));
+            // Otherwise, keep the new index in the unsorted bin and wait for a new message to unlock the threshold.
+        }                
     }
-    // Finally, erase contents of share-matrix and start new round.
-    current_share_table.clear();
-    current_round++;
-
+    return false; // Reached if both previous non-trivial steps fail. Only partial match from previous step (j-grain).
 }
 
-std::set<uint64_t> Reconstructor::get_psi()
+std::pair<uint64_t,uint64_t> Reconstructor::get_psi()
 {
-    return current_psi;
+    return lastObs;
 }
 
 void Reconstructor::print_stats()

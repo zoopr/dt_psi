@@ -14,7 +14,9 @@
 #include "keyholder.h"
 
 KeyHolder::KeyHolder(const uint64_t coords, const uint8_t max_parties, const uint8_t max_rounds, const uint8_t threshold)
-:     polymatrix(max_rounds*coords*max_parties*(std::bit_width(coords))), last_served(max_parties), max_coords(coords), max_parties(max_parties), max_rounds(max_rounds), threshold(threshold)
+:     polymatrix(std::bit_width(coords), max_rounds, max_coords, max_parties), 
+last_served(max_parties), 
+max_coords(coords), max_parties(max_parties), max_rounds(max_rounds), threshold(threshold)
 {
     std::chrono::high_resolution_clock::time_point start = std::chrono::high_resolution_clock::now();
 
@@ -27,13 +29,10 @@ KeyHolder::KeyHolder(const uint64_t coords, const uint8_t max_parties, const uin
 
     for (uint8_t submap_j = 0; submap_j <= std::bit_width(coords); submap_j+=2){ // We're only populating quadtrees. Full binary partitioning is also possible.
         uint64_t map_coords = std::bit_ceil(submap_j); // Power of 2 subdivision of current submap
-        uint64_t poly_submap_i = submap_j * max_rounds * coords * max_parties;
         for (uint8_t round = 0; round < max_rounds; round++) { // Round range
-            uint64_t poly_round_i = round * coords * max_parties; //Round prefix index. Must leave room for max coords
             for (uint64_t coord=0; coord < map_coords; coord++) { // Coord range of current submap
-                uint64_t poly_coord_i = coord * max_parties; // Coord prefix index
                 std::snprintf(msgbuf,sss_MLEN,"%d,%ld",round,coord); // Write into msgbuf plain data
-                CryptoPrimitives::sss_share_gen(polymatrix[poly_submap_i+poly_round_i+poly_coord_i].data(),sizeof(sss_Share)*max_parties, 
+                CryptoPrimitives::sss_share_gen(polymatrix(submap_j,round,coord,0).data(),sizeof(sss_Share)*max_parties, 
                                                     (uint8_t*)msgbuf, max_parties, threshold); // Generate set of participant shares into polymatrix slot.
             }
         }
@@ -72,23 +71,19 @@ bool KeyHolder::serve_participant(participant_proto_data_t *in)
     std::memcpy(in->kG,kg,KG_LEN);
     std::memcpy(in->reconstructor_pubkey,r_pub,REC_KEY_LEN);
 
-    // Warning: share matrix should already be initialized. But we will reallocate it to the appropriate size now.
+    // Initialize share matrix to the appropriate size.
     // Maximum unoptimized matrix size for participant: number of maps/binary partitions (bits of max coords) x R x max coords
-    in->shareMatrix.resize(std::bit_width(max_coords)* max_rounds * max_coords);
+    in->shareMatrix.resize(std::bit_width(max_coords), max_rounds, max_coords);
 
     for (uint8_t submap_j = 0; submap_j <= std::bit_width(max_coords); submap_j+=2){ // We're only populating quadtrees. Full binary partitioning is also possible.
         uint64_t map_coords = std::bit_ceil(submap_j); // Power of 2 subdivision of current submap
-        uint64_t poly_submap_i = submap_j * max_rounds * max_coords * max_parties;
         for (uint8_t round = 0; round < max_rounds; round++) {
-            uint64_t poly_round_i = round * max_coords;
             for (uint64_t coord=0; coord < map_coords; coord++) {
-                uint64_t vector_i = poly_submap_i + poly_round_i +  coord;
                 // Create different indices between the 4-dimensional (Sm x R x J x N) polymatrix and the (Sm x R x J) participant's share matrix
-                uint64_t poly_base = (vector_i )* max_parties;
                 uint64_t idx = CryptoPrimitives::secure_random_uint64(last_served);
                 // Switch chosen element to tail element, serve tail element, discard from future use.
-                std::swap(polymatrix[poly_base+idx],polymatrix[poly_base+last_served-1]);
-                in->shareMatrix[vector_i] = polymatrix[poly_base+last_served-1]; // index (Sm x R x J)[0] of participant is a share pulled from (Sm x R x J x N)[random_index] of poly 
+                std::swap(polymatrix(submap_j,round,coord,idx),polymatrix(submap_j,round,coord,last_served-1));
+                in->shareMatrix(submap_j,round,coord) = polymatrix(submap_j,round,coord,last_served-1); // index (Sm x R x J)[0] of participant is a share pulled from (Sm x R x J x N)[random_index] of poly 
             }
         }
     }

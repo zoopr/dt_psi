@@ -41,9 +41,7 @@ bool Participant::send_round_shares(Reconstructor *r)
 
     for (uint64_t j = 0; j <= jmax; j+=2) { // Quadtree-based grain, hardcoded for now
             uint64_t j_coord = observed_coord & ((1u << j)-1); // Crop to first j bits.
-            uint64_t submap_offset = j * (params.max_rounds * params.coord_range);
-            uint64_t round_offset = current_round * params.coord_range;
-            ei[(int)j/2] = params.shareMatrix[ submap_offset + round_offset + observed_coord];
+            ei[(int)j/2] = params.shareMatrix(j, current_round, j_coord);
     }
 
     // Past payload generation, the encryption code should remain almost identical. TODO verify if nonce/AAD is still correct.

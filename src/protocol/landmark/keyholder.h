@@ -23,7 +23,7 @@ private:
     uint64_t max_coords;
     uint8_t max_parties, max_rounds, threshold;
 
-    std::vector<cpp_share> polymatrix;
+    Polymatrix<cpp_share> polymatrix; // Sm x R x J x N
     bool isInitialized = false;
     uint8_t kg[KG_LEN];
     uint8_t r_priv[REC_KEY_LEN], r_pub[REC_KEY_LEN];

@@ -21,11 +21,11 @@
 // #define NUM_SHARES 5
 // #define THRESHOLD 3
 #define MIN_THRESHOLD 2
-#define MIN_COORDS 10
+#define MIN_COORDS 1<<4
 #define MIN_PARTICIPANTS 7
 
-#define MAX_THRESHOLD 8
-#define MAX_COORDS 10
+#define MAX_THRESHOLD 5
+#define MAX_COORDS 1<<16
 #define MAX_PARTICIPANTS 127
 
 int shortcut = 0; // possible values: 0=full test, 1=init-only, 2=enc-dec only. 
@@ -41,12 +41,12 @@ void base_experiment(uint8_t num_participants, uint64_t coords_size, uint8_t max
     /*
     PHASE 1: Initialization
     KeyHolder MUST:
-    - Create (num_rounds * num_coords) polynomials of degree (threshold-1). Value of degree 0 factor must be (coordinate).
+    - Create (num_maps * num_rounds * num_coords) polynomials of degree (threshold-1). Value of degree 0 factor must be (round,coordinate).
     - Create Kg generator key for round keys via independent KDF. Set KDF parameters to confirm with participants.
     - Generate public and private key for communication between participants and the reconstructor (pkR, skR)
 
     When asked for shares by participant Pi:
-    - Create share matrix. Random points (no consistent x! Very important) for each polynomial. Total is obviously (num_rounds * num_coords)
+    - Create share matrix. Random points (no consistent x! Very important) for each polynomial. Total is obviously num_maps * (num_rounds * num_coords)
     - Send this share matrix, Kg, the KDF parameters, and pkR.
 
     When asked for data by reconstructor R:
@@ -109,9 +109,6 @@ void base_experiment(uint8_t num_participants, uint64_t coords_size, uint8_t max
             r.print_stats(); 
             return;
         }
-
-        r.reconstruct_round();
-        
         // std::cout << "Round " << round << " PSI size="<<r.get_psi().size()<<std::endl;
     /*
     PHASE 3: HANDOVER
@@ -125,9 +122,10 @@ void base_experiment(uint8_t num_participants, uint64_t coords_size, uint8_t max
     - Based on current location, select likely candidates to explore during next round. This can be local exploration, or any other strategy.
     - This strategy is developed independently by each member.
     */
-        for (int i = 0; i < num_participants; ++i) {
-            partList[i].update_confirmed(r.get_psi());
-        }
+        // TODO update with lastObs instead of full PSI set.
+        // for (int i = 0; i < num_participants; ++i) {
+        //     partList[i].update_confirmed(r.get_psi());
+        // }
 
         // Print full stats.        
         partList[0].print_stats();
@@ -196,8 +194,8 @@ int main(int argc, char *argv[]){
     }
 
     // Base experiment single runs to init a bunch of lazy timed stuff.
-    base_experiment(3,100,1,2);
-    base_experiment(3,100,1,2);
+    base_experiment(3,64,1,2);
+    base_experiment(3,64,1,2);
 
     for (uint8_t threshold = min_threshold; threshold <= max_threshold; threshold++) {
         std::cout <<"T="<< std::dec<<(int)threshold<< std::endl;

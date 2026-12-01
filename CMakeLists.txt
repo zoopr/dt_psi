@@ -20,9 +20,6 @@ add_subdirectory(vendor/sss)
 
 add_library(maincrypto
     src/crypto/crypto_primitives.cc
-    src/protocol/participant.cc
-    src/protocol/reconstructor.cc
-    src/protocol/keyholder.cc
     src/protocol/landmark/participant.cc
     src/protocol/landmark/reconstructor.cc
     src/protocol/landmark/keyholder.cc    
