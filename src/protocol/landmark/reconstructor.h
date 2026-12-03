@@ -36,6 +36,8 @@ public:
 
     std::pair<uint64_t, uint64_t> get_psi();
 
+    void increment_round();
+
     void print_stats();
 };
 

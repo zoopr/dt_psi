@@ -28,7 +28,7 @@
 #define MAX_COORDS 1<<16
 #define MAX_PARTICIPANTS 127
 
-int shortcut = 0; // possible values: 0=full test, 1=init-only, 2=enc-dec only. 
+int shortcut = 3; // possible values: 0=full test, 1=init-only, 2=enc-dec only. 
 
 void base_experiment(uint8_t num_participants, uint64_t coords_size, uint8_t max_rounds, uint8_t threshold){
         /*
@@ -97,10 +97,23 @@ void base_experiment(uint8_t num_participants, uint64_t coords_size, uint8_t max
     // Keep in mind fully random exploration per-step != 100 distinct coordinates!
     // But we can create a partially informed local exploration strategy by prioritizing coordinates which are still under threshold.
 
+    std::pair<uint64_t,uint64_t> lastPsi = {0,0};
+
     for (int round = 0; round < max_rounds; ++round){
         for (int i = 0; i < num_participants; ++i) {
-            // partList[i].explore(coords_size/100); // We must test reconstruction without short circuits, the easiest way is full-dummy rows.
-            partList[i].send_round_shares(&r);                    
+            partList[i].explore(lastPsi); // We must test reconstruction without short circuits.         
+        }
+
+        for (int i = 0; i < num_participants; ++i) {
+            partList[i].send_round_shares(&r);
+            // This will produce the latest partial or full match, stored in lastObs.
+            // However, lastObs is broadcast and reset after each message received, regardless of a potential increase in precision.
+            // So we check for that here, and discard useless inaccurate observations.
+            // The more complex cases, such as mobile targets, might require processing of potential trajectories and interpolations of lookups. 
+            // We won't worry about that here.
+            if (r.get_psi().first > lastPsi.first){
+                lastPsi = r.get_psi();
+            }
         }
         // If we only want to test row encryption and decryption (shortcut 2), print stats for both here, then short circuit.
         // no need to do this for full tests (shortcut 0)
@@ -110,6 +123,7 @@ void base_experiment(uint8_t num_participants, uint64_t coords_size, uint8_t max
             return;
         }
         // std::cout << "Round " << round << " PSI size="<<r.get_psi().size()<<std::endl;
+        r.increment_round();
     /*
     PHASE 3: HANDOVER
     After completing the PSI evaluation, the reconstructor:
@@ -127,9 +141,11 @@ void base_experiment(uint8_t num_participants, uint64_t coords_size, uint8_t max
         //     partList[i].update_confirmed(r.get_psi());
         // }
 
-        // Print full stats.        
-        partList[0].print_stats();
-        r.print_stats();
+        if (shortcut == 0) {
+            // Print full stats.        
+            partList[0].print_stats();
+            r.print_stats();
+        }
     }
 }
 
@@ -168,7 +184,8 @@ int main(int argc, char *argv[]){
     // std::cout << "\nSSS test....\nReconstructed:" << reconstruct << std::endl;
     try { 
 
-    uint8_t max_rounds = 1; // No real point variating this except for demonstrating short circuit efficiency in low convergence scenarios.
+    uint8_t max_rounds = 30; 
+
 
     // Set to default macros, but allow external values.
     int min_threshold=MIN_THRESHOLD,max_threshold=MAX_THRESHOLD;

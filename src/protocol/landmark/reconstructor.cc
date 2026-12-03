@@ -70,6 +70,7 @@ bool Reconstructor::decrypt_row(uint8_t *in, size_t in_len)
     if (tag_len != 32){
         throw std::runtime_error("Incorrect HMAC tag length. Wrong params?");
     } else if (!CryptoPrimitives::secure_compare(reported_tag.data(),hmac_tag.data(),tag_len)){ // Non-critical error, but wrong params!
+        std::cout << "Error: wrong HMAC tag! check parameters, likely round mismatch. Reconstructor thinks it's " << current_round <<std::endl;
         return false;
     }
     // Determine round key from given eph_pub + r_priv
@@ -89,17 +90,16 @@ bool Reconstructor::decrypt_row(uint8_t *in, size_t in_len)
     std::memcpy(&current_round_received, C_i.data()+C_i.size()-sizeof(current_round_received), sizeof(current_round_received));
     // Check if we are synchronized!
     if (current_round_received != current_round) {
-        // std::cout << "Discrepancy in round numbers: "<< current_round_received << "vs. local " << current_round << ". Should we correct this?" << std::endl;
-        return false;// TODO wipe matrix!
+        std::cout << "Discrepancy in round numbers: "<< current_round_received << "vs. local " << current_round << std::endl;
+        throw std::runtime_error("Round number mismatch!");
     }
-
 
     // Third member in C_i bufer.
     std::memcpy(C_sym.data(), C_i.data()+csym_off, csym_size);
     
     // Decrypt C_i based on received nonce and round key
     if (!CryptoPrimitives::aes_gcm_decrypt(&raw_ei,raw_ei.size()*sizeof(raw_ei[0]),C_sym.data(),csym_size,(const uint8_t *)&current_round,sizeof(current_round),roundkey,produced_nonce.data())){
-        // std::cout << "Decryption unsuccessful! Skipping row..."<<std::endl;
+        std::cout << "Tag correct, but decryption unsuccessful! Skipping row..."<<std::endl;
         return false;
     }
     // Just for convenience, copy into proper vector of shares, then add to matrix.
@@ -111,6 +111,8 @@ bool Reconstructor::decrypt_row(uint8_t *in, size_t in_len)
     // std::cout << "Row decryption complete. Duration: " << std::chrono::duration_cast<std::chrono::duration<double>>(end-start).count() <<"s "<<std::endl;
 
     registered.push_back(ei);// Add to registered message vector. Message ID = len-1
+
+    std::cout << "Decryption and registration complete. Processing..."<<std::endl;
 
     // Immediately process decrypted observation
     lastObs = {0,0};
@@ -154,7 +156,7 @@ bool Reconstructor::sort_bin(uint64_t msgid, uint64_t j, uint64_t prev_i)
             // If decryption is successful and the shared secret matches the expected result:
             if (CryptoPrimitives::secure_compare(msgbuf,outbuf,msglen)) {
                 lastObs = {j,i};
-                std::cout << "Row reconstruction success (linear time)" << std::endl;
+                std::cout << "Row reconstruction success (linear time) for child " << j <<"," << i << std::endl;
                 return (sort_bin(msgid,j+grain, i));
             }
         } // Else: no linear-time verification available. Check next child.
@@ -184,6 +186,7 @@ bool Reconstructor::sort_bin(uint64_t msgid, uint64_t j, uint64_t prev_i)
                 int msglen = std::snprintf((char*)msgbuf,sss_MLEN,"%d,%ld",(int)current_round,coord);
                 if (CryptoPrimitives::secure_compare(msgbuf,outbuf,msglen)) {
                     lastObs = {j,coord};
+                    std::cout << "Row reconstruction success (combinatorial) for child " << j <<"," << coord << std::endl;
                     // remove indices of this combination and place into confirmed
                     confirmed_sets[{j,coord}] = std::set(subshare.begin(), subshare.end());
                     // Start with the one being tested
@@ -201,9 +204,20 @@ bool Reconstructor::sort_bin(uint64_t msgid, uint64_t j, uint64_t prev_i)
     return false; // Reached if both previous non-trivial steps fail. Only partial match from previous step (j-grain).
 }
 
-std::pair<uint64_t,uint64_t> Reconstructor::get_psi()
+std::pair<uint64_t,uint64_t> Reconstructor::get_psi() 
 {
     return lastObs;
+}
+
+void Reconstructor::increment_round()
+{
+    current_round += 1;
+    // Wipe round-specific information.
+    for (auto r : registered) {
+        r.clear();
+    }
+    unsorted_bins.clear();
+    confirmed_sets.clear();
 }
 
 void Reconstructor::print_stats()

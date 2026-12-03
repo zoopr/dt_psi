@@ -17,13 +17,25 @@ bool Participant::init_data(KeyHolder *kh)
     return kh->serve_participant(&params);
 }
 
-void Participant::explore(uint64_t area_prefix)
+void Participant::explore(std::pair<uint64_t, uint64_t> expected_area)
 {
-    // TODO
-    // Sample Random sub-area within a certain j-level parent
-    // Most practical way: generate random number, set first j bits to prefix.
-    // If area has landmark within reach, generate observation.
-    // (potentially within error).
+    uint64_t known_i = expected_area.second;
+    uint64_t known_j = expected_area.first;
+    uint64_t rand_range = std::bit_width(params.coord_range) - known_j;
+    uint64_t rand_mask = (1 << rand_range) - 1;
+
+    // Generate random coordinate at highest resolution, in parent sub-section of known observations
+    uint64_t real_coord = (known_i << rand_range) + CryptoPrimitives::secure_random_uint64(rand_mask);
+    // std::cout <<"Looking at coord " <<real_coord << std::endl;
+    
+    // TODO sensing (ideally with slight noise to test parent groups)
+    // Hardcoded common static landmark target. If exact match, generate observation.
+    uint64_t landmark_coord = 15;
+    // Small chance of producing a compatible observation from a parent.
+    if (real_coord == landmark_coord || (!CryptoPrimitives::secure_random_uint64(100) && real_coord>>4 == landmark_coord>>4)) {
+        observed_coord = real_coord; // Register latest observation. This will then be processed when we periodically call send_round_shares.
+        std::cout<< "Target potentially observed. Coordinate: " << real_coord << std::endl;
+    } 
 }
 
 bool Participant::send_round_shares(Reconstructor *r)
@@ -34,7 +46,13 @@ bool Participant::send_round_shares(Reconstructor *r)
 
     cpp_share tmp;
     std::vector<cpp_share> ei(jmax);
-    if (observed_coord == -1) return false; // No feasible observation produced yet, skip transmission
+    if (observed_coord == -1) 
+    {
+        current_round += 1; // One message per round. Increment regardless
+        return false; // No feasible observation produced yet, skip transmission
+    }
+
+    std::cout << "Sending " << observed_coord << " to R..." <<std::endl;
 
     start = std::chrono::high_resolution_clock::now();
 
@@ -99,11 +117,14 @@ bool Participant::send_round_shares(Reconstructor *r)
     // DEBUG: Print packet sizes in participant processing
     // std::cout<<"\n  share bytes: "<<sizeof(cpp_share)<<"\n  share row "<<ei.size()<<"\n  encrypted ciphertext size:"<<c_sym.size()\
     // <<"\n  pre-MAC payload size:"<<C_i.size()<<"\n  final packet size:"<<final_c.size()<<std::endl;
+    
+    current_round += 1; // One message per round. Increment regardless
 
-    r->decrypt_row(final_c.data(), final_c.size()); 
-
-    current_round += 1;
-
+    if (!r->decrypt_row(final_c.data(), final_c.size())){
+        std::cout << "Something went wrong in the decryption. Check self-synchronized params. Current round: "<< current_round-1 <<std::endl;
+        return false;
+    }
+    
     return true;
 }
 

@@ -19,7 +19,7 @@ private:
 
 public:
     bool init_data(KeyHolder* kh);
-    void explore(uint64_t steps);
+    void explore(std::pair<uint64_t, uint64_t> expected_area);
     bool send_round_shares(Reconstructor* r);
     void update_confirmed(std::set<uint64_t> last_PSI);
     void print_stats();
