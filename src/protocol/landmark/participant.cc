@@ -28,13 +28,13 @@ void Participant::explore(std::pair<uint64_t, uint64_t> expected_area)
     uint64_t real_coord = (known_i << rand_range) + CryptoPrimitives::secure_random_uint64(rand_mask);
     // std::cout <<"Looking at coord " <<real_coord << std::endl;
     
-    // TODO sensing (ideally with slight noise to test parent groups)
-    // Hardcoded common static landmark target. If exact match, generate observation.
+    // Sensing (with slight noise to test parent groups)
+    // Hardcoded common static landmark target. If exact match, or slight chance in neighbour, generate observation.
     uint64_t landmark_coord = 15;
     // Small chance of producing a compatible observation from a parent.
     if (real_coord == landmark_coord || (!CryptoPrimitives::secure_random_uint64(100) && real_coord>>4 == landmark_coord>>4)) {
         observed_coord = real_coord; // Register latest observation. This will then be processed when we periodically call send_round_shares.
-        std::cout<< "Target potentially observed. Coordinate: " << real_coord << std::endl;
+        // std::cout<< "Target potentially observed. Coordinate: " << real_coord << std::endl;
     } 
 }
 
@@ -44,7 +44,6 @@ bool Participant::send_round_shares(Reconstructor *r)
     
     uint64_t jmax = std::bit_width(params.coord_range);
 
-    cpp_share tmp;
     std::vector<cpp_share> ei(jmax);
     if (observed_coord == -1) 
     {
@@ -52,7 +51,7 @@ bool Participant::send_round_shares(Reconstructor *r)
         return false; // No feasible observation produced yet, skip transmission
     }
 
-    std::cout << "Sending " << observed_coord << " to R..." <<std::endl;
+    // std::cout << "Sending " << observed_coord << " to R..." <<std::endl;
 
     start = std::chrono::high_resolution_clock::now();
 
@@ -137,6 +136,11 @@ void Participant::update_confirmed(std::set<uint64_t> last_PSI) // Same with thi
 {
     if (last_PSI.size())
         confirmed = last_PSI;
+}
+
+void Participant::force_coord(uint64_t coord) // For testing, force a known coordinate to be observed. This will be used in the next send_round_shares call.
+{
+    observed_coord = coord;
 }
 
 void Participant::print_stats()

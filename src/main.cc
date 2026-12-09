@@ -20,15 +20,15 @@
 // // Toy example macros, leave when done
 // #define NUM_SHARES 5
 // #define THRESHOLD 3
-#define MIN_THRESHOLD 2
+#define MIN_THRESHOLD 6
 #define MIN_COORDS 1<<4
 #define MIN_PARTICIPANTS 15
 
-#define MAX_THRESHOLD 4
-#define MAX_COORDS 1<<8
+#define MAX_THRESHOLD 7
+#define MAX_COORDS 1<<12
 #define MAX_PARTICIPANTS 127
 
-int shortcut = 3; // possible values: 0=full test, 1=init-only, 2=enc-dec only, 3=full test but no stat prints. 
+int shortcut = 0; // possible values: 0=full test, 1=init-only, 2=enc-dec only, 3=full test but no stat prints. 
 
 void base_experiment(uint8_t num_participants, uint64_t coords_size, uint8_t max_rounds, uint8_t threshold){
     /*
@@ -62,9 +62,21 @@ void base_experiment(uint8_t num_participants, uint64_t coords_size, uint8_t max
     std::pair<uint64_t,uint64_t> lastPsi = {0,0};
 
     for (int round = 0; round < max_rounds; ++round){
-        std::cout << "### ROUND " << round << std::endl;
-        for (int i = 0; i < num_participants; ++i) {
-            partList[i].explore(lastPsi);          
+        // std::cout << "### ROUND " << round << std::endl;
+        
+        // True random test.
+        // for (int i = 0; i < num_participants; ++i) {
+        //     partList[i].explore(lastPsi);          
+        // }
+
+        // Benchmark: force largest combinatorial search by forcing t-1 participants to observe each bottom-level child of the same j-2 parent. 
+        // This will produce the largest number of combinations for the reconstructor to test.
+        if (num_participants < 4*threshold-3) {
+            std::cerr << "Not enough participants to test worst-case combinatorial search. Increase number of participants or decrease threshold." << std::endl;
+            return; // Non-destructive error for batch testing. We don't want to crash the whole test suite.
+        }
+        for (int i = 0; i < 4*threshold-3; ++i) {
+            partList[i].force_coord(i%4); // Create 3 groups of t-1 and 1 group of t, tested last.
         }
 
         for (int i = 0; i < num_participants; ++i) {
@@ -85,10 +97,10 @@ void base_experiment(uint8_t num_participants, uint64_t coords_size, uint8_t max
             r.print_stats(); 
             return;
         }
-        // std::cout << "Round " << round << " PSI size="<<r.get_psi().size()<<std::endl;
         r.increment_round();
     /*
     PHASE 3: HANDOVER
+    Implicit in r.get_psi(). For now we're storing the last PSI externally and passing it to explore(), but in a real system this would be broadcast to all participants and the next round of exploration would be based on that.
     */
 
         if (shortcut == 0) {
@@ -134,7 +146,7 @@ int main(int argc, char *argv[]){
     // std::cout << "\nSSS test....\nReconstructed:" << reconstruct << std::endl;
     try { 
 
-    uint8_t max_rounds = 20; 
+    uint8_t max_rounds = 1; // Single-shot worst case testing. 
 
 
     // Set to default macros, but allow external values.

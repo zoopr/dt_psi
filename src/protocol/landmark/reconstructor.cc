@@ -112,15 +112,18 @@ bool Reconstructor::decrypt_row(uint8_t *in, size_t in_len)
 
     registered.push_back(ei);// Add to registered message vector. Message ID = len-1
 
-    std::cout << "Decryption and registration complete (" << registered.size() -1 << "). Processing..."<<std::endl;
+    // std::cout << "Decryption and registration complete (" << registered.size() -1 << "). Processing..."<<std::endl;
 
     // Immediately process decrypted observation
+    start = std::chrono::high_resolution_clock::now();
     lastObs = {0,0};
     if (sort_bin(registered.size()-1, 0, 0)){
-        std::cout << "Full match. Current observation state: " << lastObs.first <<","<< lastObs.second << std::endl;
+        // std::cout << "Full match. Current observation state: " << lastObs.first <<","<< lastObs.second << std::endl;
     } else {
-        std::cout << "Partial match. Current observation state: " << lastObs.first <<","<< lastObs.second << std::endl;
+        // std::cout << "Partial match. Current observation state: " << lastObs.first <<","<< lastObs.second << std::endl;
     }
+    end = std::chrono::high_resolution_clock::now();
+    reconstruction_timings.push_back(std::chrono::duration_cast<std::chrono::duration<double>>(end-start));
 
     return true;
 }
@@ -136,7 +139,7 @@ bool Reconstructor::sort_bin(uint64_t msgid, uint64_t j, uint64_t prev_i)
     std::memset(msgbuf,0,sss_MLEN);
     std::memset(outbuf,0,sss_MLEN);
 
-    std::cout << "DEBUG: entering sort_bin (" << j << "," << prev_i << ");" << std::endl;
+    // std::cout << "DEBUG: entering sort_bin (" << j << "," << prev_i << ");" << std::endl;
 
     // Short circuits: Did we resolve the highest resolution possible? Then we're done either way.
     if (j > std::bit_width(params.coord_range)) return true;
@@ -158,16 +161,14 @@ bool Reconstructor::sort_bin(uint64_t msgid, uint64_t j, uint64_t prev_i)
             // If decryption is successful and the shared secret matches the expected result:
             if (CryptoPrimitives::secure_compare(msgbuf,outbuf,msglen)) {
                 lastObs = {j,i};
-                std::cout << "Row reconstruction success (linear time) for child " << j <<"," << i << std::endl;
+                // std::cout << "Row reconstruction success (linear time) for child " << j <<"," << i << std::endl;
                 return (sort_bin(msgid,j+grain, i));
             } else {
-                std::cout << "(linear) cmp for child "<<i<<" failed: " << outbuf<< std::endl;
+                //std::cout << "(linear) cmp for child "<<i<<" failed: " << outbuf<< std::endl;
             }
         } // Else: no linear-time verification available. Check next child.
     }
 
-
-    // TODO: Re-add testing element msgid to combinatorial sets!
     // Step 3: Combinations of unsorted shares belonging to the same parent i.
     if (unsorted_bins[{j,prev_i}].size() >= params.threshold -1) { // Short circuit: do we have enough samples to reconstruct?
 
@@ -180,7 +181,7 @@ bool Reconstructor::sort_bin(uint64_t msgid, uint64_t j, uint64_t prev_i)
                 subshare.push_back(registered[unsorted_vec[i]][j/grain]);
             }
             subshare.push_back(to_sort);
-            // Expected decryption result is C-string "coord,round"
+            // Expected decryption result is C-string "ROUND,COORD"
             std::memset(msgbuf,0,sss_MLEN);
             std::memset(outbuf,0,sss_MLEN);
 
@@ -198,7 +199,7 @@ bool Reconstructor::sort_bin(uint64_t msgid, uint64_t j, uint64_t prev_i)
                 int msglen = std::snprintf((char*)msgbuf,sss_MLEN,"%d,%ld",(int)current_round,coord);
                 if (CryptoPrimitives::secure_compare(msgbuf,outbuf,msglen)) {
                     lastObs = {j,coord};
-                    std::cout << "Row reconstruction success (combinatorial) for child " << j <<"," << coord << std::endl;
+                    // std::cout << "Row reconstruction success (combinatorial) for child " << j <<"," << coord << std::endl;
                     // remove indices of this combination and place into confirmed and next tier of unsorted, if not top level
                     confirmed_sets[{j,coord}] = std::set(subshare.begin(), subshare.end());
                     uint64_t next_grain = j+grain;
@@ -216,17 +217,17 @@ bool Reconstructor::sort_bin(uint64_t msgid, uint64_t j, uint64_t prev_i)
                 }
             }
         }
-        std::cout << "Tested all combinations, no match at this depth. " << std::endl;
+        // std::cout << "Tested all combinations, no match at this depth. " << std::endl;
     } else {
         // Otherwise, keep the new index in the unsorted bin and wait for a new message to unlock the threshold.
-        std::cout << "Not enough sample observations yet. Stored partial message. "<< std::endl;
+        // std::cout << "Not enough sample observations yet. Stored partial message. "<< std::endl;
     }
     unsorted_bins[{j,prev_i}].insert(msgid);
-    std::cout << "unsorted updated. Current val:";
-    for (const auto& element : unsorted_bins[{j,prev_i}]) {
-        std::cout << element << " ";
-    }
-    std::cout << '\n';
+    // std::cout << "unsorted updated. Current val:";
+    // for (const auto& element : unsorted_bins[{j,prev_i}]) {
+    //     std::cout << element << " ";
+    // }
+    // std::cout << '\n';
     return false; // Reached if both previous non-trivial steps fail. Only partial match from previous step (j-grain).
 }
 
