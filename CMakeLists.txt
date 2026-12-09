@@ -9,6 +9,7 @@ add_compile_options(
     -O3
     -march=native
     -fno-omit-frame-pointer
+    -Wno-error=stringop-overflow=
 )
 
 find_package(OpenMP REQUIRED)
