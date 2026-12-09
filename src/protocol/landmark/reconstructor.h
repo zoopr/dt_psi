@@ -20,7 +20,7 @@ private:
     reconstructor_proto_data_t params;
     uint64_t current_round = 0;
 
-    std::map<std::pair<int,uint64_t>,std::vector<uint64_t>> unsorted_bins; // Indexed (parent j + grain (= actual j),parent i (!= child i!))
+    std::map<std::pair<int,uint64_t>,std::set<uint64_t>> unsorted_bins; // Indexed (parent j + grain (= actual j),parent i (!= child i!))
     std::map<std::pair<int,uint64_t>,std::set<cpp_share>> confirmed_sets; // Indexed (actual j, known child i)
     std::vector<std::vector<cpp_share>> registered;
     std::pair<uint64_t, uint64_t> lastObs;

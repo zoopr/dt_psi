@@ -22,38 +22,17 @@
 // #define THRESHOLD 3
 #define MIN_THRESHOLD 2
 #define MIN_COORDS 1<<4
-#define MIN_PARTICIPANTS 7
+#define MIN_PARTICIPANTS 15
 
-#define MAX_THRESHOLD 5
-#define MAX_COORDS 1<<16
+#define MAX_THRESHOLD 4
+#define MAX_COORDS 1<<8
 #define MAX_PARTICIPANTS 127
 
-int shortcut = 3; // possible values: 0=full test, 1=init-only, 2=enc-dec only. 
+int shortcut = 3; // possible values: 0=full test, 1=init-only, 2=enc-dec only, 3=full test but no stat prints. 
 
 void base_experiment(uint8_t num_participants, uint64_t coords_size, uint8_t max_rounds, uint8_t threshold){
-        /*
-    Objectives: 
-    - Offer high-level overview and metrics on total map coverage
-    - Offer data to create informed strategies for independent coverage of the same area
-    - Protect current location and location history of each individual drone, from each other and from the central authority.    
-    */  
-
     /*
     PHASE 1: Initialization
-    KeyHolder MUST:
-    - Create (num_maps * num_rounds * num_coords) polynomials of degree (threshold-1). Value of degree 0 factor must be (round,coordinate).
-    - Create Kg generator key for round keys via independent KDF. Set KDF parameters to confirm with participants.
-    - Generate public and private key for communication between participants and the reconstructor (pkR, skR)
-
-    When asked for shares by participant Pi:
-    - Create share matrix. Random points (no consistent x! Very important) for each polynomial. Total is obviously num_maps * (num_rounds * num_coords)
-    - Send this share matrix, Kg, the KDF parameters, and pkR.
-
-    When asked for data by reconstructor R:
-    - Send Kg, KDF params, skR.
-
-    After initial dispatch phase is over, KH may destroy all data, including polynomials.
-
     */
 
     KeyHolder kh(coords_size,num_participants,max_rounds,threshold);
@@ -78,30 +57,14 @@ void base_experiment(uint8_t num_participants, uint64_t coords_size, uint8_t max
 
     /*
     PHASE 2: Exploration and reconstruction
-    Each participant Pi has a private set EXPLORED which contains which coordinates it has personally explored.
-    Each round r between 0 and num_rounds-1 :
-    - Create conditional share vector based on the share matrix row for round r. Each element is either the share if coordinate j is in (EXPLORED - last PSI), or a dummy value if not.
-    - Encrypt this share vector using KEM+AEAD. Follow protocol description. Implementation is very sensitive and should be kept inside participant.cc
-    - Send HMAC-tagged ciphertext to the reconstructor.
-
-    The reconstructor, after receiving one of these ciphertexts:
-    - Decrypts the ciphertext based on the skR and the symmetric keys based on KDF, kG and the KEM system.
-    - Adds the row to a big share matrix.
-
-    After a time limit or after receiving all rows. the reconstructor:
-    - Creates all permutations of (t over n) points for a specific coordinate index and performs Lagrange interpolation. 
-    - If it decrypts for (round,coordinate), then that is a valid collection of shares and the coordinate is over threshold.
-    - Add point to final PSI, move to next coordinate.
     */
-
-    // Keep in mind fully random exploration per-step != 100 distinct coordinates!
-    // But we can create a partially informed local exploration strategy by prioritizing coordinates which are still under threshold.
 
     std::pair<uint64_t,uint64_t> lastPsi = {0,0};
 
     for (int round = 0; round < max_rounds; ++round){
+        std::cout << "### ROUND " << round << std::endl;
         for (int i = 0; i < num_participants; ++i) {
-            partList[i].explore(lastPsi); // We must test reconstruction without short circuits.         
+            partList[i].explore(lastPsi);          
         }
 
         for (int i = 0; i < num_participants; ++i) {
@@ -126,20 +89,7 @@ void base_experiment(uint8_t num_participants, uint64_t coords_size, uint8_t max
         r.increment_round();
     /*
     PHASE 3: HANDOVER
-    After completing the PSI evaluation, the reconstructor:
-    - Excludes these coordinates from future PSI tests! We are already over threshold for these and the set is strictly growing.
-    - Send PSI in a broadcast encrypted with skR.
-
-    When receiving the PSI broadcast, each participant:
-    - Creates the TO_EXPLORE coordinate subset by intersecting complement of EXPLORED with complement of PSI.
-    - Updates a different subset DONOT_SHARE which is the union of TO_EXPLORE and PSI (so the subtraction of PSI from EXPLORED). Essentially, sharing already confirmed coords opens us to differential attacks.
-    - Based on current location, select likely candidates to explore during next round. This can be local exploration, or any other strategy.
-    - This strategy is developed independently by each member.
     */
-        // TODO update with lastObs instead of full PSI set.
-        // for (int i = 0; i < num_participants; ++i) {
-        //     partList[i].update_confirmed(r.get_psi());
-        // }
 
         if (shortcut == 0) {
             // Print full stats.        
@@ -184,7 +134,7 @@ int main(int argc, char *argv[]){
     // std::cout << "\nSSS test....\nReconstructed:" << reconstruct << std::endl;
     try { 
 
-    uint8_t max_rounds = 30; 
+    uint8_t max_rounds = 20; 
 
 
     // Set to default macros, but allow external values.

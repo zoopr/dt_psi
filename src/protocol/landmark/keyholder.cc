@@ -28,7 +28,7 @@ max_coords(coords), max_parties(max_parties), max_rounds(max_rounds), threshold(
     char msgbuf[sss_MLEN] = {0,};
 
     for (uint8_t submap_j = 0; submap_j <= std::bit_width(coords); submap_j+=2){ // We're only populating quadtrees. Full binary partitioning is also possible.
-        uint64_t map_coords = std::bit_ceil(submap_j); // Power of 2 subdivision of current submap
+        uint64_t map_coords =  1<<submap_j ; // Power of 2 subdivision of current submap
         for (uint8_t round = 0; round < max_rounds; round++) { // Round range
             for (uint64_t coord=0; coord < map_coords; coord++) { // Coord range of current submap
                 std::snprintf(msgbuf,sss_MLEN,"%d,%ld",round,coord); // Write into msgbuf plain data
@@ -76,7 +76,7 @@ bool KeyHolder::serve_participant(participant_proto_data_t *in)
     in->shareMatrix.resize(std::bit_width(max_coords), max_rounds, max_coords);
 
     for (uint8_t submap_j = 0; submap_j <= std::bit_width(max_coords); submap_j+=2){ // We're only populating quadtrees. Full binary partitioning is also possible.
-        uint64_t map_coords = std::bit_ceil(submap_j); // Power of 2 subdivision of current submap
+        uint64_t map_coords = 1<<submap_j ; // Power of 2 subdivision of current submap
         for (uint8_t round = 0; round < max_rounds; round++) {
             for (uint64_t coord=0; coord < map_coords; coord++) {
                 // Create different indices between the 4-dimensional (Sm x R x J x N) polymatrix and the (Sm x R x J) participant's share matrix
@@ -84,6 +84,12 @@ bool KeyHolder::serve_participant(participant_proto_data_t *in)
                 // Switch chosen element to tail element, serve tail element, discard from future use.
                 std::swap(polymatrix(submap_j,round,coord,idx),polymatrix(submap_j,round,coord,last_served-1));
                 in->shareMatrix(submap_j,round,coord) = polymatrix(submap_j,round,coord,last_served-1); // index (Sm x R x J)[0] of participant is a share pulled from (Sm x R x J x N)[random_index] of poly 
+                
+                // std::cout << "Served P " << last_served - 1 << " share for " << (int) submap_j<<","<< (int)round <<","<< coord <<":"<< std::hex;
+                // for (const auto& i : in->shareMatrix(submap_j,round,coord)) {
+                //     std::cout << (int) i;
+                // }
+                // std::cout << std::dec << '\n';
             }
         }
     }
