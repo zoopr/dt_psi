@@ -262,6 +262,19 @@ void Reconstructor::print_stats()
         CryptoPrimitives::print_stats(reconstruction_timings, "Reconstruction");
     }
 
+    // Print individual timings for reconstruction to create boxplots. This is a bit of a hack, but it works for now.
+    if (std::getenv("PLOT_HELPER")){
+        if (!std::strncmp(std::getenv("PLOT_HELPER"),"4",1)) {
+            std::cout << "Reconstruction timings: ";
+            for (const auto& timing : reconstruction_timings) {
+                std::cout << timing.count() << ", ";
+            }
+            std::cout << std::endl;
+        }
+    }
+
+    // Clear stats for next round of testing.
+
     row_dec_timings.clear();
     reconstruction_timings.clear();
 }
