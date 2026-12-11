@@ -20,13 +20,13 @@
 // // Toy example macros, leave when done
 // #define NUM_SHARES 5
 // #define THRESHOLD 3
-#define MIN_THRESHOLD 6
-#define MIN_COORDS 1<<4
+#define MIN_THRESHOLD 2
+#define MIN_COORDS 1<<10
 #define MIN_PARTICIPANTS 15
 
 #define MAX_THRESHOLD 7
-#define MAX_COORDS 1<<12
-#define MAX_PARTICIPANTS 127
+#define MAX_COORDS 1<<10
+#define MAX_PARTICIPANTS 255
 
 int shortcut = 0; // possible values: 0=full test, 1=init-only, 2=enc-dec only, 3=full test but no stat prints. 
 
