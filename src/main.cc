@@ -173,8 +173,8 @@ int main(int argc, char *argv[]){
     }
 
     // Base experiment single runs to init a bunch of lazy timed stuff.
-    base_experiment(3,64,1,2);
-    base_experiment(3,64,1,2);
+    base_experiment(15,64,1,2);
+    base_experiment(15,64,1,2);
 
     for (uint8_t threshold = min_threshold; threshold <= max_threshold; threshold++) {
         std::cout <<"T="<< std::dec<<(int)threshold<< std::endl;
